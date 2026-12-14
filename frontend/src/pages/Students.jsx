@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
@@ -7,18 +8,22 @@ function Students() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
 
   const fetchStudents = async () => {
     try {
       setLoading(true);
+      setError("");
 
       const response = await API.get("/students");
-
       setStudents(response.data || []);
-      setError("");
     } catch (err) {
-      console.error(err);
-      setError("Unable to load students.");
+      console.error("Fetch students error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Unable to load students. Please check your connection."
+      );
     } finally {
       setLoading(false);
     }
@@ -30,12 +35,14 @@ function Students() {
 
   const handleDelete = async (id) => {
     const confirmDelete = window.confirm(
-      "Are you sure you want to delete this student?"
+      "Are you sure you want to delete this student? Their attendance history will also be deleted."
     );
 
     if (!confirmDelete) return;
 
     try {
+      setDeletingId(id);
+
       await API.delete(`/students/${id}`);
 
       setStudents((current) =>
@@ -44,17 +51,19 @@ function Students() {
 
       alert("Student deleted successfully.");
     } catch (err) {
-      console.error(err);
+      console.error("Delete student error:", err);
 
       alert(
         err.response?.data?.message ||
-          "Unable to delete student. Check whether attendance records exist for this student."
+          "Unable to delete student. Please try again."
       );
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const filteredStudents = students.filter((student) => {
-    const value = search.toLowerCase();
+    const value = search.toLowerCase().trim();
 
     return (
       student.name?.toLowerCase().includes(value) ||
@@ -63,6 +72,10 @@ function Students() {
       student.email?.toLowerCase().includes(value)
     );
   });
+
+  const departments = new Set(
+    students.map((student) => student.department).filter(Boolean)
+  );
 
   if (loading) {
     return (
@@ -75,7 +88,6 @@ function Students() {
 
   return (
     <div className="page-modern">
-
       <section className="modern-page-header">
         <div>
           <span className="card-small-title">STUDENT MANAGEMENT</span>
@@ -95,12 +107,14 @@ function Students() {
       {error && (
         <div className="dashboard-error">
           <span>⚠</span>
-          <p>{error}</p>
+          <div>
+            <p>{error}</p>
+            <button onClick={fetchStudents}>Try Again</button>
+          </div>
         </div>
       )}
 
       <section className="student-summary-row">
-
         <div className="mini-stat">
           <span>Total Students</span>
           <strong>{students.length}</strong>
@@ -108,22 +122,17 @@ function Students() {
 
         <div className="mini-stat">
           <span>Departments</span>
-          <strong>
-            {new Set(students.map((s) => s.department)).size}
-          </strong>
+          <strong>{departments.size}</strong>
         </div>
 
         <div className="mini-stat">
           <span>Displayed</span>
           <strong>{filteredStudents.length}</strong>
         </div>
-
       </section>
 
       <section className="modern-table-card">
-
         <div className="table-toolbar">
-
           <div>
             <h2>Student Directory</h2>
             <p>{students.length} registered students</p>
@@ -139,7 +148,6 @@ function Students() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-
         </div>
 
         {filteredStudents.length === 0 ? (
@@ -150,9 +158,7 @@ function Students() {
           </div>
         ) : (
           <div className="responsive-table">
-
             <table>
-
               <thead>
                 <tr>
                   <th>Student</th>
@@ -165,9 +171,7 @@ function Students() {
               </thead>
 
               <tbody>
-
                 {filteredStudents.map((student) => {
-
                   const initials = student.name
                     ?.split(" ")
                     .map((word) => word[0])
@@ -177,19 +181,16 @@ function Students() {
 
                   return (
                     <tr key={student.id}>
-
                       <td>
                         <div className="table-student">
-
-                          <div className="small-avatar">
-                            {initials}
-                          </div>
+                          <div className="small-avatar">{initials}</div>
 
                           <div>
                             <strong>{student.name}</strong>
-                            <span>ID #{student.id}</span>
+                            <span>
+                              ID #{String(student.id).slice(-6)}
+                            </span>
                           </div>
-
                         </div>
                       </td>
 
@@ -213,24 +214,21 @@ function Students() {
                         <button
                           className="delete-modern"
                           onClick={() => handleDelete(student.id)}
+                          disabled={deletingId === student.id}
                         >
-                          Delete
+                          {deletingId === student.id
+                            ? "Deleting..."
+                            : "Delete"}
                         </button>
                       </td>
-
                     </tr>
                   );
                 })}
-
               </tbody>
-
             </table>
-
           </div>
         )}
-
       </section>
-
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {
   Routes,
   Route,
   Navigate,
+  Outlet,
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -16,129 +17,43 @@ import Attendance from "./pages/Attendance";
 
 import "./App.css";
 
-function ProtectedRoute({ children }) {
+function ProtectedRoute() {
+  const token = localStorage.getItem("token");
 
-  const loggedIn =
-    localStorage.getItem("loggedIn") === "true";
+  return token ? <Outlet /> : <Navigate to="/login" replace />;
+}
 
-  if (!loggedIn) {
-    return <Navigate to="/login" replace />;
-  }
+function AppLayout() {
+  return (
+    <div className="app-shell">
+      <Navbar />
 
-  return children;
+      <main className="main-content">
+        <Outlet />
+      </main>
+    </div>
+  );
 }
 
 function App() {
-
   return (
-
     <BrowserRouter>
-
       <Routes>
+        <Route path="/" element={<Home />} />
 
-        {/* HOME */}
+        <Route path="/login" element={<Login />} />
 
-        <Route
-          path="/"
-          element={<Home />}
-        />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/students" element={<Students />} />
+            <Route path="/add-student" element={<AddStudent />} />
+            <Route path="/attendance" element={<Attendance />} />
+          </Route>
+        </Route>
 
-        {/* LOGIN */}
-
-        <Route
-          path="/login"
-          element={<Login />}
-        />
-
-        {/* PROTECTED APPLICATION */}
-
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <div className="app-shell">
-
-                <Navbar />
-
-                <main className="main-content">
-
-                  <Dashboard />
-
-                </main>
-
-              </div>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/students"
-          element={
-            <ProtectedRoute>
-              <div className="app-shell">
-
-                <Navbar />
-
-                <main className="main-content">
-
-                  <Students />
-
-                </main>
-
-              </div>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/add-student"
-          element={
-            <ProtectedRoute>
-              <div className="app-shell">
-
-                <Navbar />
-
-                <main className="main-content">
-
-                  <AddStudent />
-
-                </main>
-
-              </div>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/attendance"
-          element={
-            <ProtectedRoute>
-              <div className="app-shell">
-
-                <Navbar />
-
-                <main className="main-content">
-
-                  <Attendance />
-
-                </main>
-
-              </div>
-            </ProtectedRoute>
-          }
-        />
-
-        {/* UNKNOWN URL */}
-
-        <Route
-          path="*"
-          element={
-            <Navigate to="/" replace />
-          }
-        />
-
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-
     </BrowserRouter>
   );
 }

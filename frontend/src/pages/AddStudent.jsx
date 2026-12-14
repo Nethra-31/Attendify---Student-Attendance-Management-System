@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
@@ -28,27 +29,46 @@ function AddStudent() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
+    setError("");
+
+    const cleanedStudent = {
+      rollNo: student.rollNo.trim(),
+      name: student.name.trim(),
+      department: student.department.trim(),
+      year: Number(student.year),
+      email: student.email.trim().toLowerCase(),
+    };
+
+    if (
+      !cleanedStudent.rollNo ||
+      !cleanedStudent.name ||
+      !cleanedStudent.department ||
+      !cleanedStudent.email ||
+      !cleanedStudent.year
+    ) {
+      setError("Please fill in all the fields.");
+      return;
+    }
+
+    if (cleanedStudent.year < 1 || cleanedStudent.year > 4) {
+      setError("Please select a valid academic year.");
+      return;
+    }
+
     try {
       setSaving(true);
-      setError("");
 
-      await API.post("/students", {
-        rollNo: student.rollNo.trim(),
-        name: student.name.trim(),
-        department: student.department.trim(),
-        year: Number(student.year),
-        email: student.email.trim(),
-      });
+      await API.post("/students", cleanedStudent);
 
       alert("Student added successfully!");
 
       navigate("/students");
     } catch (err) {
-      console.error(err);
+      console.error("Add student error:", err);
 
       setError(
         err.response?.data?.message ||
-          "Unable to add student. Please check the entered information."
+          "Unable to add student. Please check your information and try again."
       );
     } finally {
       setSaving(false);
@@ -57,7 +77,6 @@ function AddStudent() {
 
   return (
     <div className="page-modern">
-
       <section className="modern-page-header">
         <div>
           <span className="card-small-title">STUDENT MANAGEMENT</span>
@@ -71,7 +90,6 @@ function AddStudent() {
       </section>
 
       <section className="student-form-card">
-
         <div className="form-card-header">
           <div className="form-big-icon">👨‍🎓</div>
 
@@ -88,9 +106,7 @@ function AddStudent() {
         )}
 
         <form onSubmit={handleSubmit}>
-
           <div className="form-grid">
-
             <div className="modern-form-group">
               <label>Roll Number</label>
 
@@ -159,15 +175,14 @@ function AddStudent() {
                 required
               />
             </div>
-
           </div>
 
           <div className="form-actions">
-
             <button
               type="button"
               className="cancel-button"
               onClick={() => navigate("/students")}
+              disabled={saving}
             >
               Cancel
             </button>
@@ -179,13 +194,9 @@ function AddStudent() {
             >
               {saving ? "Adding Student..." : "+ Add Student"}
             </button>
-
           </div>
-
         </form>
-
       </section>
-
     </div>
   );
 }

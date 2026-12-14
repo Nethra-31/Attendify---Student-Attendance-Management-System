@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
 
@@ -8,37 +9,42 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const today = new Date().toISOString().split("T")[0];
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
 
-  useEffect(() => {
-    loadDashboard();
-  }, []);
-
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
+      setError("");
 
       const [studentsResponse, attendanceResponse] = await Promise.all([
         API.get("/students"),
-        API.get("/attendance"),
+        API.get(`/attendance/date/${today}`),
       ]);
 
       setStudents(studentsResponse.data || []);
       setAttendance(attendanceResponse.data || []);
-      setError("");
     } catch (err) {
       console.error("Dashboard error:", err);
+
       setError(
-        "Unable to connect to the server. Make sure Spring Boot is running on port 8081."
+        err.response?.data?.message ||
+          "Unable to load dashboard data. Please check your backend connection."
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, [today]);
 
-  const todayAttendance = useMemo(() => {
-    return attendance.filter((item) => item.date === today);
-  }, [attendance, today]);
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const todayAttendance = useMemo(() => attendance, [attendance]);
 
   const presentCount = todayAttendance.filter(
     (item) => item.status?.toUpperCase() === "PRESENT"
@@ -63,13 +69,19 @@ function Dashboard() {
       : "0.0";
 
   const departments = [
-    ...new Set(students.map((student) => student.department)),
+    ...new Set(
+      students
+        .filter((student) => student.isActive !== false)
+        .map((student) => student.department)
+    ),
   ].filter(Boolean);
 
   const recentStudents = [...students].reverse().slice(0, 5);
 
   const formatDate = (date) => {
-    return new Date(date).toLocaleDateString("en-IN", {
+    const [year, month, day] = date.split("-").map(Number);
+
+    return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -88,8 +100,6 @@ function Dashboard() {
 
   return (
     <div className="dashboard-page">
-
-      {/* HEADER */}
       <section className="dashboard-header">
         <div>
           <div className="welcome-badge">
@@ -117,7 +127,6 @@ function Dashboard() {
         </div>
       </section>
 
-      {/* ERROR */}
       {error && (
         <div className="dashboard-error">
           <span>⚠</span>
@@ -128,9 +137,7 @@ function Dashboard() {
         </div>
       )}
 
-      {/* STAT CARDS */}
       <section className="stats-grid">
-
         <div className="modern-stat-card purple">
           <div className="stat-top">
             <div className="stat-icon-large">👨‍🎓</div>
@@ -186,15 +193,10 @@ function Dashboard() {
             <span className="blue-text">Active</span>
           </div>
         </div>
-
       </section>
 
-      {/* MAIN DASHBOARD */}
       <section className="dashboard-columns">
-
-        {/* ATTENDANCE OVERVIEW */}
         <div className="dashboard-card attendance-card">
-
           <div className="card-header">
             <div>
               <span className="card-small-title">TODAY'S OVERVIEW</span>
@@ -208,7 +210,6 @@ function Dashboard() {
           </div>
 
           <div className="attendance-overview">
-
             <div
               className="attendance-ring"
               style={{
@@ -222,7 +223,6 @@ function Dashboard() {
             </div>
 
             <div className="attendance-details">
-
               <div className="attendance-detail present">
                 <div className="detail-icon">✓</div>
                 <div>
@@ -246,7 +246,6 @@ function Dashboard() {
                   <strong>{lateCount}</strong>
                 </div>
               </div>
-
             </div>
           </div>
 
@@ -266,9 +265,7 @@ function Dashboard() {
           </div>
         </div>
 
-        {/* QUICK ACTIONS */}
         <div className="dashboard-card quick-card">
-
           <div className="card-header">
             <div>
               <span className="card-small-title">SHORTCUTS</span>
@@ -303,14 +300,10 @@ function Dashboard() {
             </div>
             <b>→</b>
           </Link>
-
         </div>
-
       </section>
 
-      {/* RECENT STUDENTS */}
       <section className="dashboard-card recent-card">
-
         <div className="card-header">
           <div>
             <span className="card-small-title">STUDENT RECORDS</span>
@@ -334,9 +327,7 @@ function Dashboard() {
           </div>
         ) : (
           <div className="student-list">
-
             {recentStudents.map((student) => {
-
               const initials = student.name
                 ?.split(" ")
                 .map((word) => word[0])
@@ -346,10 +337,7 @@ function Dashboard() {
 
               return (
                 <div className="recent-student" key={student.id}>
-
-                  <div className="student-avatar">
-                    {initials}
-                  </div>
+                  <div className="student-avatar">{initials}</div>
 
                   <div className="student-info">
                     <strong>{student.name}</strong>
@@ -365,36 +353,35 @@ function Dashboard() {
                   <div className="student-email">
                     {student.email}
                   </div>
-
                 </div>
               );
             })}
-
           </div>
         )}
-
       </section>
 
-      {/* SYSTEM STATUS */}
       <section className="system-status">
-
         <div className="system-status-left">
           <div className="online-dot"></div>
 
           <div>
             <strong>System Connected</strong>
-            <span>Spring Boot API • MySQL Database</span>
+            <span>Express API • MongoDB Database</span>
           </div>
         </div>
 
         <div className="system-status-right">
-          <span>Students: <strong>{students.length}</strong></span>
-          <span>Records: <strong>{attendance.length}</strong></span>
-          <span>Marked today: <strong>{todayAttendance.length}</strong></span>
+          <span>
+            Students: <strong>{students.length}</strong>
+          </span>
+          <span>
+            Records: <strong>{attendance.length}</strong>
+          </span>
+          <span>
+            Marked today: <strong>{todayAttendance.length}</strong>
+          </span>
         </div>
-
       </section>
-
     </div>
   );
 }
